@@ -36,6 +36,7 @@ async function question(cat,pris){
   if(cat==="Types")q.indice="Type : "+(await Promise.all(p.types.map(t=>fr(t.type)))).join(" / ");
   if(cat==="Mensurations")q.indice="Taille : "+p.height/10+" m, poids : "+p.weight/10+" kg";
   if(!q.indice)return;
+  q.types=await Promise.all(p.types.map(t=>fr(t.type)));
   return q;
 }
 
@@ -71,7 +72,7 @@ async function agir(d){
   const j=s.joueurs[i];
   if(d.action==="choisir"&&d.n===j.equipe.length&&j.choix[d.k]&&!j.occupe){
     j.occupe=true;
-    const c=j.choix[d.k];j.equipe.push({id:c.id,nom:c.nom,img:c.img});
+    const c=j.choix[d.k];j.equipe.push({id:c.id,nom:c.nom,img:c.img,types:c.types});
     (j.rates||(j.rates=[])).push(j.choix.map((x,k)=>({nom:x.nom,img:x.img,indice:x.indice,k})).filter(x=>x.k!==Number(d.k)));
     await tirer(s,j);j.occupe=false;
   }
