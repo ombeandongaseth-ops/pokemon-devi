@@ -15,6 +15,7 @@ img{width:100%;max-width:80px}a{color:inherit}[hidden]{display:none}
 <section id="accueil"><input id="pseudo" placeholder="Ton pseudo" maxlength="20"><br><button id="creer">Créer un duel</button><br><input id="code" placeholder="Code du salon" maxlength="5"><button id="rejoindre">Rejoindre</button></section>
 <p id="message" aria-live="polite"></p>
 <section id="jeu" hidden><h2 id="regle"></h2><div id="choix"></div></section>
+<div id="rates"></div>
 <div id="equipes"></div>
 <a href="/solo.html">Entraînement solo et traducteur</a>
 <script>
@@ -40,6 +41,12 @@ function afficher(v){
       d.append(b);return d}));
     if(!v.choix.length){const b=document.createElement("button");b.textContent="Charger les choix";b.onclick=async()=>{cle="";afficher(await api({action:"relancer"}))};$("choix").append(b)}
   }
+  $("rates").replaceChildren(...v.rates.map((r,m)=>{
+    const s=document.createElement("section"),h=document.createElement("h3"),g=document.createElement("div");
+    h.textContent="Manche "+(m+1)+" : tu as raté";g.className="eq";
+    g.style.gridTemplateColumns="repeat(2,1fr)";
+    r.forEach(p=>{const c=document.createElement("div"),im=new Image(),t=document.createElement("small");im.src=p.img;im.alt=p.nom;t.textContent=p.indice;c.append(im,document.createElement("br"),p.nom,document.createElement("br"),t);g.append(c)});
+    s.append(h,g);return s}).reverse());
   $("equipes").replaceChildren(...v.joueurs.map((j,i)=>{
     const s=document.createElement("section"),h=document.createElement("h3"),g=document.createElement("div");
     h.textContent=j.pseudo+(i===v.moi?" (toi)":"")+" "+j.equipe.length+"/6";g.className="eq";

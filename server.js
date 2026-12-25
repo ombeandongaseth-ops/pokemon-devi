@@ -48,7 +48,7 @@ async function tirer(s,j){
   for(let i=0;i<60&&choix.length<3;i++){try{const q=await question(cat,[...pris,...choix.map(c=>c.id)]);if(q)choix.push(q)}catch{}}
   j.choix=choix;
 }
-const vue=(s,code,i)=>({code,moi:i,regles:s.regles,
+const vue=(s,code,i)=>({code,moi:i,regles:s.regles,rates:s.joueurs[i].rates||[],
   joueurs:s.joueurs.map(j=>({pseudo:j.pseudo,equipe:j.equipe})),
   fini:s.joueurs.length===2&&s.joueurs.every(j=>j.equipe.length===6),
   choix:s.joueurs.length===2?s.joueurs[i].choix.map(c=>({indice:c.indice,son:!!c.son})):[]});
@@ -72,6 +72,7 @@ async function agir(d){
   if(d.action==="choisir"&&d.n===j.equipe.length&&j.choix[d.k]&&!j.occupe){
     j.occupe=true;
     const c=j.choix[d.k];j.equipe.push({id:c.id,nom:c.nom,img:c.img});
+    (j.rates||(j.rates=[])).push(j.choix.map((x,k)=>({nom:x.nom,img:x.img,indice:x.indice,k})).filter(x=>x.k!==Number(d.k)));
     await tirer(s,j);j.occupe=false;
   }
   if(d.action==="relancer"&&s.joueurs.length===2&&!j.choix.length&&!j.occupe){j.occupe=true;await tirer(s,j);j.occupe=false}
