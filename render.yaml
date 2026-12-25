@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: devine-le-pokemon-duel
+    runtime: node
+    buildCommand: npm install
+    startCommand: npm start

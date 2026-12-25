@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Devine le Pokémon</title>
+<style>
+:root{--fond:#e9f1f7;--carte:#fff;--encre:#17263a;--bleu:#2856a3;--jaune:#ffc928}
+@media(prefers-color-scheme:dark){:root{--fond:#0f1a29;--carte:#1a2a40;--encre:#eef4fb;--bleu:#8ab4ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--encre);font-family:system-ui,sans-serif;text-align:center}
+main{max-width:460px;margin:auto;padding:16px}
+h1{color:var(--bleu);margin:8px 0 14px}
+nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+button{font:inherit;border:2px solid var(--bleu);background:var(--carte);color:var(--encre);border-radius:999px;padding:8px 14px;cursor:pointer}
+button[aria-pressed=true],.action{background:var(--jaune);border-color:var(--jaune);color:#17263a;font-weight:700}
+section{background:var(--carte);border-radius:20px;padding:18px;margin:16px 0}
+img{width:100%;max-width:260px;aspect-ratio:1;filter:brightness(0);opacity:.85}
+img.vu{filter:none;opacity:1}
+#indice{font-size:1.25rem;min-height:3.2em}
+#nom{font-size:1.5rem;font-weight:800;min-height:1.6em;margin:6px 0}
+#teintes span{display:inline-block;width:38px;height:38px;border-radius:50%;margin:0 4px;border:2px solid var(--encre)}
+select,textarea{width:100%;font:inherit;margin-bottom:10px;padding:8px;border-radius:10px;border:2px solid var(--bleu);background:var(--carte);color:var(--encre)}
+audio{max-width:100%}
+</style>
+</head>
+<body>
+<main>
+<h1>Devine le Pokémon</h1>
+<nav id="cats"></nav>
+<section>
+<p id="indice"></p>
+<div id="teintes"></div>
+<audio id="son" controls hidden></audio>
+<img id="img" alt="">
+<p id="nom" aria-live="polite"></p>
+<button class="action" id="voir">Voir la réponse</button>
+<button id="suite">Suivant</button>
+</section>
+<section>
+<h2>Traducteur</h2>
+<select id="sens" aria-label="Sens de la traduction">
+<option value="fr|en">Français vers anglais</option><option value="en|fr">Anglais vers français</option>
+<option value="fr|es">Français vers espagnol</option><option value="es|fr">Espagnol vers français</option>
+<option value="fr|ja">Français vers japonais</option><option value="ja|fr">Japonais vers français</option>
+</select>
+<textarea id="texte" maxlength="450" rows="3" aria-label="Texte à traduire" placeholder="Ton texte"></textarea>
+<button class="action" id="traduire">Traduire</button>
+<p id="resultat" aria-live="polite"></p>
+</section>
+<small>Projet de fan non officiel. Données et images : PokeAPI. Pokémon appartient à Nintendo, Game Freak et Creatures.</small>
+</main>
+<script>
+const API="https://pokeapi.co/api/v2/";
+const ART="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/";
+const $=id=>document.getElementById(id);
+const cats=["Talent","Catégorie","Évolution","Pokédex","Shiny","Légendaires","Types","Mensurations","Cri","Capacités"];
+const cache={};
+const get=u=>{u=u.startsWith("http")?u:API+u;return cache[u]||(cache[u]=fetch(u).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).catch(e=>{delete cache[u];throw e}))};
+const frDe=o=>(o.names.find(n=>n.language.name==="fr")||{}).name;
+const fr=async r=>{const o=await get(r.url);return frDe(o)||r.name.replaceAll("-"," ")};
+const hasard=a=>a[Math.floor(Math.random()*a.length)];
+let cat="Talent",total=1025,courant=null,tour=0;
+
+async function methode(sp){
+  const chaine=await get(sp.evolution_chain.url);
+  const chercher=n=>n.species.name===sp.name?n:n.evolves_to.map(chercher).find(Boolean);
+  const d=chercher(chaine.chain)?.evolution_details.at(-1);
+  if(!d)return;
+  const t=[{"level-up":"Montée de niveau",trade:"Échange","use-item":"Utiliser un objet",shed:"Niveau 20 avec une place libre dans l’équipe et une Poké Ball"}[d.trigger.name]||"Condition spéciale"];
+  if(d.min_level)t.push("à partir du niveau "+d.min_level);
+  if(d.item)t.push("objet : "+await fr(d.item));
+  if(d.held_item)t.push("en tenant : "+await fr(d.held_item));
+  if(d.known_move)t.push("en connaissant "+await fr(d.known_move));
+  if(d.known_move_type)t.push("avec une capacité de type "+await fr(d.known_move_type));
+  if(d.min_happiness||d.min_affection)t.push("avec une grande amitié");
+  if(d.min_beauty)t.push("avec une grande beauté");
+  if(d.time_of_day)t.push({day:"le jour",night:"la nuit",dusk:"au crépuscule"}[d.time_of_day]||d.time_of_day);
+  if(d.location)t.push("lieu : "+await fr(d.location));
+  if(d.party_species)t.push("avec "+await fr(d.party_species)+" dans l’équipe");
+  if(d.party_type)t.push("avec un type "+await fr(d.party_type)+" dans l’équipe");
+  if(d.trade_species)t.push("contre "+await fr(d.trade_species));
+  if(d.turn_upside_down)t.push("console à l’envers");
+  if(d.needs_overworld_rain)t.push("sous la pluie");
+  if(d.gender)t.push(d.gender===1?"femelle":"mâle");
+  if(d.relative_physical_stats!=null)t.push({"1":"Attaque > Défense","-1":"Attaque < Défense","0":"Attaque = Défense"}[d.relative_physical_stats]);
+  return t.join(", ");
+}
+
+// Couleurs dominantes de l'image shiny
+function couleurs(url){
+  return new Promise((ok,non)=>{
+    const im=new Image();im.crossOrigin="anonymous";
+    im.onerror=non;
+    im.onload=()=>{
+      const c=document.createElement("canvas");c.width=c.height=60;
+      const x=c.getContext("2d");x.drawImage(im,0,0,60,60);
+      const p=x.getImageData(0,0,60,60).data,n={};
+      for(let i=0;i<p.length;i+=4){
+        if(p[i+3]<200||p[i]+p[i+1]+p[i+2]<120)continue;
+        const k=[0,1,2].map(j=>Math.min(255,Math.round(p[i+j]/64)*64)).join(",");
+        n[k]=(n[k]||0)+1;
+      }
+      ok(Object.entries(n).sort((a,b)=>b[1]-a[1]).slice(0,4).map(e=>e[0]));
+    };
+    im.src=url;
+  });
+}
+
+async function question(c){
+  const id=1+Math.floor(Math.random()*total);
+  const sp=await get("pokemon-species/"+id);
+  const nom=frDe(sp);
+  const q={id,nom,img:ART+id+".png"};
+  if(c==="Talent"){
+    const p=await get("pokemon/"+id);
+    q.indice=(await Promise.all(p.abilities.map(a=>fr(a.ability)))).join(" / ");
+  }else if(c==="Catégorie"){
+    q.indice=sp.genera.find(g=>g.language.name==="fr")?.genus;
+  }else if(c==="Évolution"){
+    if(sp.evolves_from_species)q.indice=await methode(sp);
+  }else if(c==="Pokédex"){
+    const textes=sp.flavor_text_entries.filter(e=>e.language.name==="fr");
+    if(textes.length)q.indice=hasard(textes).flavor_text.replace(/\s+/g," ").replace(new RegExp(nom,"gi"),"???");
+  }else if(c==="Shiny"){
+    q.img=ART+"shiny/"+id+".png";
+    q.couleurs=await couleurs(q.img);
+    q.indice="Ses couleurs shiny principales :";
+  }else if(["Types","Mensurations","Cri","Capacités"].includes(c)){
+    const p=await get("pokemon/"+id);
+    if(c==="Types")q.indice="Type : "+(await Promise.all(p.types.map(t=>fr(t.type)))).join(" / ");
+    else if(c==="Mensurations")q.indice="Taille : "+(p.height/10).toLocaleString("fr")+" m, poids : "+(p.weight/10).toLocaleString("fr")+" kg";
+    else if(c==="Cri"){q.son=p.cries?.latest;if(q.son)q.indice="Écoute son cri :"}
+    else if(p.moves.length){
+      const m=[...p.moves].sort(()=>Math.random()-.5).slice(0,4);
+      q.indice="Il peut apprendre : "+(await Promise.all(m.map(x=>fr(x.move)))).join(", ");
+    }
+  }else if(sp.is_legendary||sp.is_mythical){
+    const lieux=await get("pokemon/"+id+"/encounters");
+    if(lieux.length){
+      const zone=await get(hasard(lieux).location_area.url);
+      q.indice="Lieu de rencontre : "+await fr(zone.location);
+    }
+  }
+  return q.indice&&nom?q:null;
+}
+
+let legendes;
+async function montrer(){
+  const moi=++tour,c=cat;
+  courant=null;
+  $("indice").textContent="Recherche…";
+  $("nom").textContent="";$("teintes").innerHTML="";$("son").hidden=true;$("son").pause();
+  $("img").removeAttribute("src");$("img").className="";
+  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-pressed",b.textContent===c));
+  for(let essai=0;essai<(c==="Légendaires"?600:25);essai++){
+    let q=null;
+    try{q=await question(c)}catch(e){}
+    if(moi!==tour)return;
+    if(q){
+      courant=q;
+      $("indice").textContent=q.indice;
+      (q.couleurs||[]).forEach(v=>{const s=document.createElement("span");s.style.background="rgb("+v+")";$("teintes").append(s)});
+      if(q.son){$("son").src=q.son;$("son").hidden=false}
+      $("img").alt="Silhouette à deviner";$("img").src=q.img;
+      return;
+    }
+  }
+  $("indice").textContent="Aucune question trouvée. Vérifie ta connexion et appuie sur Suivant.";
+}
+cats.forEach(c=>{const b=document.createElement("button");b.textContent=c;b.onclick=()=>{cat=c;montrer()};$("cats").append(b)});
+$("voir").onclick=()=>{if(!courant)return;$("img").className="vu";$("img").alt=courant.nom;$("nom").textContent=courant.nom};
+$("suite").onclick=montrer;
+get("pokemon-species?limit=1").then(r=>total=r.count).catch(()=>{}).finally(montrer);
+$("traduire").onclick=async()=>{
+  const t=$("texte").value.trim();
+  if(!t)return;
+  $("resultat").textContent="Traduction…";
+  try{
+    const r=await fetch("https://api.mymemory.translated.net/get?q="+encodeURIComponent(t)+"&langpair="+$("sens").value).then(x=>x.json());
+    if(Number(r.responseStatus)!==200)throw Error();
+    $("resultat").textContent=r.responseData.translatedText;
+  }catch(e){$("resultat").textContent="Traduction impossible pour le moment. Réessaie plus tard."}
+};
+</script>
+</body>
+</html>

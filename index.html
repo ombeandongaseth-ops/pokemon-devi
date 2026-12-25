@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Duel Pokémon</title>
+<style>
+:root{--f:#e9f1f7;--c:#fff;--e:#17263a}
+@media(prefers-color-scheme:dark){:root{--f:#0f1a29;--c:#1a2a40;--e:#eef4fb}}
+body{margin:0 auto;max-width:460px;padding:14px;background:var(--f);color:var(--e);font-family:system-ui;text-align:center}
+section{background:var(--c);border-radius:18px;padding:14px;margin:12px 0}
+audio{max-width:100%}
+input,button{font:inherit;padding:10px;border-radius:10px;border:2px solid #2856a3;margin:4px;max-width:90%}
+button{background:#ffc928;color:#17263a;font-weight:700}
+.eq{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.eq div{font-size:.8rem;min-height:80px;border:1px dashed #888;border-radius:10px}
+img{width:100%;max-width:80px}a{color:inherit}[hidden]{display:none}
+</style></head><body>
+<h1>Duel Pokémon</h1>
+<section id="accueil"><input id="pseudo" placeholder="Ton pseudo" maxlength="20"><br><button id="creer">Créer un duel</button><br><input id="code" placeholder="Code du salon" maxlength="5"><button id="rejoindre">Rejoindre</button></section>
+<p id="message" aria-live="polite"></p>
+<section id="jeu" hidden><h2 id="regle"></h2><div id="choix"></div></section>
+<div id="equipes"></div>
+<a href="/solo.html">Entraînement solo et traducteur</a>
+<script>
+const $=id=>document.getElementById(id);
+let moi=null,cle="",envoi=false;
+const api=d=>fetch("/api",{method:"POST",body:JSON.stringify({...moi,...d})}).then(r=>r.json());
+function afficher(v){
+  if(v.erreur){$("message").textContent=v.erreur;return}
+  $("accueil").hidden=true;
+  const eux=v.joueurs[v.moi],n=eux.equipe.length;
+  $("message").textContent=v.fini?"Équipes complètes ! Affrontez-vous sur votre jeu Pokémon.":v.joueurs.length<2?"Envoie ce code à ton adversaire : "+v.code:n===6?"Ton équipe est prête. Ton adversaire termine la sienne.":n?"Tu as obtenu "+eux.equipe[n-1].nom+" !":"Choisis à l’aveugle !";
+  $("jeu").hidden=v.joueurs.length<2||n===6;
+  const nouvelle=n+"|"+v.choix.map(c=>c.indice).join("|");
+  if(nouvelle!==cle){
+    cle=nouvelle;
+    $("regle").textContent="Manche "+(n+1)+"/6 : "+(v.regles[n]||"");
+    $("choix").replaceChildren(...v.choix.map((c,k)=>{
+      const d=document.createElement("section"),p=document.createElement("p"),b=document.createElement("button");
+      p.textContent=c.indice;d.append(p);
+      if(c.son){const a=document.createElement("audio");a.controls=true;a.src="/son?code="+v.code+"&jeton="+moi.jeton+"&k="+k+"&n="+n;d.append(a)}
+      b.textContent="??? Choisir "+(k+1);
+      b.onclick=async()=>{if(envoi)return;envoi=true;try{afficher(await api({action:"choisir",k,n}))}finally{envoi=false}};
+      d.append(b);return d}));
+    if(!v.choix.length){const b=document.createElement("button");b.textContent="Charger les choix";b.onclick=async()=>{cle="";afficher(await api({action:"relancer"}))};$("choix").append(b)}
+  }
+  $("equipes").replaceChildren(...v.joueurs.map((j,i)=>{
+    const s=document.createElement("section"),h=document.createElement("h3"),g=document.createElement("div");
+    h.textContent=j.pseudo+(i===v.moi?" (toi)":"")+" "+j.equipe.length+"/6";g.className="eq";
+    for(let k=0;k<6;k++){const c=document.createElement("div"),p=j.equipe[k];if(p){const im=new Image();im.src=p.img;im.alt=p.nom;c.append(im,document.createElement("br"),p.nom)}g.append(c)}
+    s.append(h,g);return s}));
+}
+async function entrer(action){
+  const v=await api({action,pseudo:$("pseudo").value,code:$("code").value.trim().toUpperCase()});
+  if(v.jeton){moi={code:v.code,jeton:v.jeton};boucle()}
+  afficher(v);
+}
+async function boucle(){try{afficher(await api({action:"etat"}))}catch{}setTimeout(boucle,1500)}
+$("creer").onclick=()=>entrer("creer");
+$("rejoindre").onclick=()=>entrer("rejoindre");
+</script></body></html>
